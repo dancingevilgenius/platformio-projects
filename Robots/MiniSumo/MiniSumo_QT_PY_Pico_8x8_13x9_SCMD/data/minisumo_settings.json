@@ -22,8 +22,8 @@
     "xOffset": 2,
     "invalidVal": 4000,
     "maxDist": 570,
-    "edgeRedMinCm": 16,
-    "edgeYellowMinCm": 20,
+    "edgeRedMinMm": 165,
+    "edgeYellowMinMm": 220,
     "opponentMaxCm": 57,
     "hysteresisMm": 3
   },

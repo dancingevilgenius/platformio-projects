@@ -128,8 +128,8 @@ function connectWebSocket() {
 
             if (event.data.startsWith("EDGE_MIN:")) {
                 const parts = event.data.substring(9).split(",");
-                setEdgeMinSelect("redMinSelect", parts[0]);
-                setEdgeMinSelect("yellowMinSelect", parts[1]);
+                setEdgeMmInput("redMinInput", parts[0]);
+                setEdgeMmInput("yellowMinInput", parts[1]);
                 if (parts.length > 2) setEdgeMinSelect("opponentMaxSelect", parts[2]);
                 return;
             }
@@ -258,6 +258,78 @@ function setEdgeMinSelect(id, cm) {
     }
 }
 
+const EDGE_MM_MIN = 100;
+const EDGE_MM_MAX = 250;
+const EDGE_RED_DEFAULT_MM = 165;
+const EDGE_YELLOW_DEFAULT_MM = 220;
+
+function parseEdgeMm(value) {
+    const n = parseInt(String(value).replace(/[^\d]/g, ""), 10);
+    return Number.isFinite(n) ? n : null;
+}
+
+function clampEdgeMm(n) {
+    if (n < EDGE_MM_MIN) return EDGE_MM_MIN;
+    if (n > EDGE_MM_MAX) return EDGE_MM_MAX;
+    return n;
+}
+
+function edgeMmFromSettings(mm, cm, fallback) {
+    if (mm != null && mm !== "") {
+        const n = parseEdgeMm(mm);
+        if (n != null) return clampEdgeMm(n);
+    }
+    if (cm != null && cm !== "") {
+        const n = parseEdgeMm(cm);
+        if (n != null) return clampEdgeMm(n * 10);
+    }
+    return fallback;
+}
+
+function setEdgeMmInput(id, mm) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    const n = parseEdgeMm(mm);
+    if (n == null) return;
+    const clamped = clampEdgeMm(n);
+    input.value = String(clamped);
+    if (id === "redMinInput") lastPostedEdgeMm.edgeRedMinMm = clamped;
+    if (id === "yellowMinInput") lastPostedEdgeMm.edgeYellowMinMm = clamped;
+}
+
+const lastPostedEdgeMm = {
+    edgeRedMinMm: null,
+    edgeYellowMinMm: null
+};
+
+function commitEdgeMm(input, field, fallback) {
+    if (applyingSettings) return;
+    let n = parseEdgeMm(input.value);
+    if (n == null) n = fallback;
+    n = clampEdgeMm(n);
+    input.value = String(n);
+    if (lastPostedEdgeMm[field] === n) return;
+    lastPostedEdgeMm[field] = n;
+    postSetting({ [field]: n });
+    sendCommand((field === "edgeRedMinMm" ? "EDGE_RED_MM:" : "EDGE_YELLOW_MM:") + n);
+}
+
+function bindEdgeMmInput(input, field, fallback) {
+    if (!input) return;
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            commitEdgeMm(input, field, fallback);
+            input.blur();
+        }
+    });
+    input.addEventListener("input", () => {
+        input.value = input.value.replace(/[^\d]/g, "");
+    });
+    input.addEventListener("change", () => commitEdgeMm(input, field, fallback));
+    input.addEventListener("blur", () => commitEdgeMm(input, field, fallback));
+}
+
 let applyingSettings = false;
 let applyingSettingsTimer = 0;
 
@@ -296,8 +368,8 @@ function applyLoadedSettings(data) {
         sensorSelect.value = data.sensors;
         applySensorView(data.sensors, false);
     }
-    if (data.edgeRedMinCm != null) setEdgeMinSelect("redMinSelect", data.edgeRedMinCm);
-    if (data.edgeYellowMinCm != null) setEdgeMinSelect("yellowMinSelect", data.edgeYellowMinCm);
+    setEdgeMmInput("redMinInput", edgeMmFromSettings(data.edgeRedMinMm, data.edgeRedMinCm, EDGE_RED_DEFAULT_MM));
+    setEdgeMmInput("yellowMinInput", edgeMmFromSettings(data.edgeYellowMinMm, data.edgeYellowMinCm, EDGE_YELLOW_DEFAULT_MM));
     if (data.opponentMaxCm != null) setEdgeMinSelect("opponentMaxSelect", data.opponentMaxCm);
     const hysteresisSelect = document.getElementById("hysteresisSelect");
     if (hysteresisSelect && data.hysteresisMm != null) {
@@ -447,13 +519,13 @@ function setupControls() {
     const fpsSlider = document.getElementById("fpsSlider");
     const modeSelect = document.getElementById("modeSelect");
     const sensorSelect = document.getElementById("sensorSelect");
-    const redMinSelect = document.getElementById("redMinSelect");
-    const yellowMinSelect = document.getElementById("yellowMinSelect");
+    const redMinInput = document.getElementById("redMinInput");
+    const yellowMinInput = document.getElementById("yellowMinInput");
     const opponentMaxSelect = document.getElementById("opponentMaxSelect");
 
-    fillCmSelect(redMinSelect, 10, 20, 16);
-    fillCmSelect(yellowMinSelect, 15, 30, 20);
     fillCmSelect(opponentMaxSelect, 15, 75, 57);
+    bindEdgeMmInput(redMinInput, "edgeRedMinMm", EDGE_RED_DEFAULT_MM);
+    bindEdgeMmInput(yellowMinInput, "edgeYellowMinMm", EDGE_YELLOW_DEFAULT_MM);
 
     let running = true;
 
@@ -487,14 +559,6 @@ function setupControls() {
         postSetting({ sensors: sensorSelect.value });
     };
 
-    redMinSelect.onchange = () => {
-        if (applyingSettings) return;
-        postSetting({ edgeRedMinCm: parseInt(redMinSelect.value, 10) });
-    };
-    yellowMinSelect.onchange = () => {
-        if (applyingSettings) return;
-        postSetting({ edgeYellowMinCm: parseInt(yellowMinSelect.value, 10) });
-    };
     opponentMaxSelect.onchange = () => {
         if (applyingSettings) return;
         postSetting({ opponentMaxCm: parseInt(opponentMaxSelect.value, 10) });

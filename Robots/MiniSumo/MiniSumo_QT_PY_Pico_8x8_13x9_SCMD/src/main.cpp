@@ -144,8 +144,8 @@ Adafruit_IS31FL3741_QT ledmatrix;
 int X_OFFSET = 2;
 int INVALID_VAL = 4000;
 int MAX_DIST = 570;
-int edgeRedMinCm = 16;     // bottom row (y = 7)
-int edgeYellowMinCm = 20;  // next row up (y = 6)
+int edgeRedMinMm = 165;     // bottom row (y = 7)
+int edgeYellowMinMm = 220;  // next row up (y = 6)
 int opponentMaxCm = 57;    // green rows, y = 0..4
 int hysteresisMm = 3;      // dead band around each distance threshold
 
@@ -413,8 +413,8 @@ void saveMiniSumoSettings() {
   lidar["xOffset"] = X_OFFSET;
   lidar["invalidVal"] = INVALID_VAL;
   lidar["maxDist"] = MAX_DIST;
-  lidar["edgeRedMinCm"] = edgeRedMinCm;
-  lidar["edgeYellowMinCm"] = edgeYellowMinCm;
+  lidar["edgeRedMinMm"] = edgeRedMinMm;
+  lidar["edgeYellowMinMm"] = edgeYellowMinMm;
   lidar["opponentMaxCm"] = opponentMaxCm;
   lidar["hysteresisMm"] = hysteresisMm;
 
@@ -439,12 +439,12 @@ void saveMiniSumoSettings() {
   serializeJsonPretty(doc, file);
   file.flush();
   file.close();
-  Serial.printf("Saved %s mode=%s sensors=%s red=%d yellow=%d opponentMax=%d hyst=%d power=%d\n",
+  Serial.printf("Saved %s mode=%s sensors=%s red=%dmm yellow=%dmm opponentMax=%d hyst=%d power=%d\n",
                 SETTINGS_PATH,
                 (sendMode == MODE_BITMASK) ? "bitmask" : "full",
                 sensorViewName(),
-                edgeRedMinCm,
-                edgeYellowMinCm,
+                edgeRedMinMm,
+                edgeYellowMinMm,
                 opponentMaxCm,
                 hysteresisMm,
                 motorPowerPercent);
@@ -499,8 +499,16 @@ void loadMiniSumoSettings() {
     X_OFFSET = lidar["xOffset"] | X_OFFSET;
     INVALID_VAL = lidar["invalidVal"] | INVALID_VAL;
     MAX_DIST = lidar["maxDist"] | MAX_DIST;
-    edgeRedMinCm = clampCm(lidar["edgeRedMinCm"] | edgeRedMinCm, 10, 20);
-    edgeYellowMinCm = clampCm(lidar["edgeYellowMinCm"] | edgeYellowMinCm, 15, 30);
+    if (!lidar["edgeRedMinMm"].isNull()) {
+      edgeRedMinMm = clampCm(lidar["edgeRedMinMm"].as<int>(), 100, 250);
+    } else if (!lidar["edgeRedMinCm"].isNull()) {
+      edgeRedMinMm = clampCm(lidar["edgeRedMinCm"].as<int>() * 10, 100, 250);
+    }
+    if (!lidar["edgeYellowMinMm"].isNull()) {
+      edgeYellowMinMm = clampCm(lidar["edgeYellowMinMm"].as<int>(), 100, 250);
+    } else if (!lidar["edgeYellowMinCm"].isNull()) {
+      edgeYellowMinMm = clampCm(lidar["edgeYellowMinCm"].as<int>() * 10, 100, 250);
+    }
     opponentMaxCm = clampCm(lidar["opponentMaxCm"] | opponentMaxCm, 15, 75);
     hysteresisMm = clampCm(lidar["hysteresisMm"] | hysteresisMm, 2, 5);
   }
@@ -934,17 +942,29 @@ void handleCommand(const String& msg, AsyncWebSocketClient* client) {
     Serial.print("sensorView:");
     Serial.println(sensorViewName());
   }
-  else if (msg.startsWith("EDGE_RED_CM:")) {
-    edgeRedMinCm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 10, 20);
+  else if (msg.startsWith("EDGE_RED_MM:")) {
+    edgeRedMinMm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 100, 250);
     saveMiniSumoSettings();
-    Serial.print("edgeRedMinCm:");
-    Serial.println(edgeRedMinCm);
+    Serial.print("edgeRedMinMm:");
+    Serial.println(edgeRedMinMm);
   }
-  else if (msg.startsWith("EDGE_YELLOW_CM:") || msg.indexOf("YELLOW") >= 0) {
-    edgeYellowMinCm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 15, 30);
+  else if (msg.startsWith("EDGE_RED_CM:")) {
+    edgeRedMinMm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt() * 10, 100, 250);
     saveMiniSumoSettings();
-    Serial.print("edgeYellowMinCm:");
-    Serial.println(edgeYellowMinCm);
+    Serial.print("edgeRedMinMm:");
+    Serial.println(edgeRedMinMm);
+  }
+  else if (msg.startsWith("EDGE_YELLOW_MM:")) {
+    edgeYellowMinMm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 100, 250);
+    saveMiniSumoSettings();
+    Serial.print("edgeYellowMinMm:");
+    Serial.println(edgeYellowMinMm);
+  }
+  else if (msg.startsWith("EDGE_YELLOW_CM:")) {
+    edgeYellowMinMm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt() * 10, 100, 250);
+    saveMiniSumoSettings();
+    Serial.print("edgeYellowMinMm:");
+    Serial.println(edgeYellowMinMm);
   }
   else if (msg.startsWith("OPP_MAX_CM:")) {
     opponentMaxCm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 15, 75);
@@ -1021,7 +1041,7 @@ void setupWebServer() {
           Serial.printf("WS: Client %u connected | IP: %s\n",
                         client->id(),
                         client->remoteIP().toString().c_str());
-          safeTextClient(client, String("EDGE_MIN:") + edgeRedMinCm + "," + edgeYellowMinCm + "," + opponentMaxCm);
+          safeTextClient(client, String("EDGE_MIN:") + edgeRedMinMm + "," + edgeYellowMinMm + "," + opponentMaxCm);
           safeTextClient(client, String("HYSTERESIS_MM:") + hysteresisMm);
           safeTextClient(client, String("MODE:") + (sendMode == MODE_BITMASK ? "1" : "0"));
           safeTextClient(client, String("SENSORS:") + sensorViewName());
@@ -1142,8 +1162,8 @@ void setupWebServer() {
     JsonDocument doc;
     doc["mode"] = (sendMode == MODE_BITMASK) ? "bitmask" : "full";
     doc["sensors"] = sensorViewName();
-    doc["edgeRedMinCm"] = edgeRedMinCm;
-    doc["edgeYellowMinCm"] = edgeYellowMinCm;
+    doc["edgeRedMinMm"] = edgeRedMinMm;
+    doc["edgeYellowMinMm"] = edgeYellowMinMm;
     doc["opponentMaxCm"] = opponentMaxCm;
     doc["hysteresisMm"] = hysteresisMm;
     doc["powerPercent"] = motorPowerPercent;
@@ -1171,11 +1191,16 @@ void setupWebServer() {
 
       if (!doc["mode"].isNull()) applyModeString(doc["mode"].as<String>());
       if (!doc["sensors"].isNull()) applySensorString(doc["sensors"].as<String>());
-      if (!doc["edgeRedMinCm"].isNull()) {
-        edgeRedMinCm = clampCm(doc["edgeRedMinCm"].as<int>(), 10, 20);
-      }
-      if (!doc["edgeYellowMinCm"].isNull()) {
-        edgeYellowMinCm = clampCm(doc["edgeYellowMinCm"].as<int>(), 15, 30);
+      {
+        const int redMm = doc["edgeRedMinMm"] | -1;
+        const int redCm = doc["edgeRedMinCm"] | -1;
+        if (redMm >= 0) edgeRedMinMm = clampCm(redMm, 100, 250);
+        else if (redCm >= 0) edgeRedMinMm = clampCm(redCm * 10, 100, 250);
+
+        const int yellowMm = doc["edgeYellowMinMm"] | -1;
+        const int yellowCm = doc["edgeYellowMinCm"] | -1;
+        if (yellowMm >= 0) edgeYellowMinMm = clampCm(yellowMm, 100, 250);
+        else if (yellowCm >= 0) edgeYellowMinMm = clampCm(yellowCm * 10, 100, 250);
       }
       if (!doc["opponentMaxCm"].isNull()) {
         opponentMaxCm = clampCm(doc["opponentMaxCm"].as<int>(), 15, 75);
@@ -1416,7 +1441,7 @@ void loopMiniSumoOpponent() {
         color = prevColor;
         decided = true;
       } else if (y == 6 || y == 7) {
-        const int minMm = ((y == 7) ? edgeRedMinCm : edgeYellowMinCm) * 10;
+        const int minMm = (y == 7) ? edgeRedMinMm : edgeYellowMinMm;
         const int onMm = minMm + hysteresisMm;
         const int offMm = minMm - hysteresisMm;
         on = wasOn ? (d_mm > offMm) : (d_mm > onMm);

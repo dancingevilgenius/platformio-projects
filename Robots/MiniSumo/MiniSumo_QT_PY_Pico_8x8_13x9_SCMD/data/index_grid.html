@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8×8 Grid</title>
-<link rel="stylesheet" href="/css/dpad.css?v=10">
+<link rel="stylesheet" href="/css/dpad.css?v=12">
 </head>
 
 <body>
@@ -125,12 +125,14 @@
                 </select>
             </div>
             <div class="fps-row">
-                <label for="redMinSelect">Edge - Red:</label>
-                <select id="redMinSelect"></select>
+                <label for="yellowMinInput">Edge - Yellow:</label>
+                <input id="yellowMinInput" type="number" inputmode="numeric" min="100" max="250" step="1" value="220" autocomplete="off">
+                <span class="edge-unit">mm</span>
             </div>
             <div class="fps-row">
-                <label for="yellowMinSelect">Edge - Yellow:</label>
-                <select id="yellowMinSelect"></select>
+                <label for="redMinInput">Edge - Red:</label>
+                <input id="redMinInput" type="number" inputmode="numeric" min="100" max="250" step="1" value="165" autocomplete="off">
+                <span class="edge-unit">mm</span>
             </div>
             <div class="fps-row">
                 <label for="hysteresisSelect">Hysteresis:</label>
@@ -177,6 +179,6 @@
 <div id="snackbar-container"></div>
 
 <script src="/js/throttle_bar.js?v=1"></script>
-<script src="/js/grid.js?v=23"></script>
+<script src="/js/grid.js?v=26"></script>
 </body>
 </html>

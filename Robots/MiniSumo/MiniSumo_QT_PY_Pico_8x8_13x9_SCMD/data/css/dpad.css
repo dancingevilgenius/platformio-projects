@@ -145,6 +145,34 @@ select {
 
 .fps-row input[type="range"] { width: 140px; }
 
+.fps-row input[type="number"] {
+    box-sizing: content-box;
+    width: 3ch;
+    font-size: 20px;
+    padding: 8px 6px;
+    border-radius: 8px;
+    margin-bottom: 0;
+    background: #333;
+    color: #fff;
+    border: 1px solid #555;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.fps-row input[type="number"]::-webkit-outer-spin-button,
+.fps-row input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.edge-unit {
+    min-width: 2.2em;
+    text-align: left;
+    color: #bbb;
+}
+
 #fpsSliderValue {
     min-width: 2ch;
     text-align: right;
