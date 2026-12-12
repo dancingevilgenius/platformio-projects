@@ -94,7 +94,13 @@ select {
     font-size: 20px;
 }
 
-.fps-row input[type="range"] { width: 180px; }
+.fps-row input[type="range"] { width: 140px; }
+
+#fpsSliderValue {
+    min-width: 2ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
 
 .fps-row select { margin-bottom: 0; }
 

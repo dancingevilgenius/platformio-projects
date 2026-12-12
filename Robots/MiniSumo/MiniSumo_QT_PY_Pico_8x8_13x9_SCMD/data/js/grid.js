@@ -421,8 +421,13 @@ function setupControls() {
         sendCommand("RUN:" + (running ? "1" : "0"));
     };
 
-    // FPS slider sends backend request ONLY
+    const fpsSliderValue = document.getElementById("fpsSliderValue");
+    const showFpsValue = () => {
+        if (fpsSliderValue) fpsSliderValue.textContent = fpsSlider.value;
+    };
+    showFpsValue();
     fpsSlider.oninput = () => {
+        showFpsValue();
         sendCommand("FPS:" + fpsSlider.value);
     };
 
