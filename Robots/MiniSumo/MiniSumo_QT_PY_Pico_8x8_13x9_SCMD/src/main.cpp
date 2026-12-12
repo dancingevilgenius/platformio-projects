@@ -9,9 +9,13 @@
 #include "DFRobot_MatrixLidar.h"
 #include <Adafruit_IS31FL3741.h>
 #include <WiFi.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
 //#include <ArduinoJson.h>
 #include <map>
 #include <stdint.h>
@@ -102,6 +106,24 @@ WifiCredential wifiList[NUM_NETWORKS] = {
 
 String lastGoodSsid;
 String lastGoodPassword;
+Preferences wifiPrefs;
+
+void loadLastGoodFromNvs() {
+  if (!wifiPrefs.begin("minisumo", true)) return;
+  const String ssid = wifiPrefs.getString("ssid", "");
+  const String pass = wifiPrefs.getString("pass", "");
+  wifiPrefs.end();
+  if (ssid.length() == 0) return;
+  lastGoodSsid = ssid;
+  lastGoodPassword = pass;
+}
+
+void saveLastGoodToNvs() {
+  if (!wifiPrefs.begin("minisumo", false)) return;
+  wifiPrefs.putString("ssid", lastGoodSsid);
+  wifiPrefs.putString("pass", lastGoodPassword);
+  wifiPrefs.end();
+}
 
 String pendingMessage = "";
 String pendingSeverity = "info";
@@ -559,6 +581,7 @@ bool tryWifiNetwork(const char* ssid, const char* password) {
 }
 
 void markWifiConnected(const String& ssid, const String& password, bool usedLastGood) {
+  WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
   pendingMessage = String("Connected to ") + ssid;
   pendingSeverity = "success";
@@ -575,9 +598,15 @@ void markWifiConnected(const String& ssid, const String& password, bool usedLast
   Serial.print("IP address: ");
   Serial.println(cachedIp);
 
+  if (MDNS.begin("minisumo")) {
+    MDNS.addService("http", "tcp", 80);
+    Serial.println("mDNS: http://minisumo.local");
+  }
+
   const bool changed = lastGoodSsid != ssid || lastGoodPassword != password;
   lastGoodSsid = ssid;
   lastGoodPassword = password;
+  saveLastGoodToNvs();
   if (changed) {
     saveMiniSumoSettings();
   }
@@ -591,6 +620,7 @@ bool connectToWiFi() {
   cachedRssi = 0;
 
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFi.setAutoReconnect(false);
 
   if (lastGoodSsid.length() > 0) {
@@ -1082,6 +1112,12 @@ void setupWebServer() {
     request->send(response);
   });
 
+  server.on("/js/throttle_bar.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+    AsyncWebServerResponse *response = request->beginResponse(LittleFS, "/js/throttle_bar.js", "application/javascript");
+    response->addHeader("Cache-Control", "no-cache");
+    request->send(response);
+  });
+
   // ---------------- DPAD PAGE ----------------
   server.on("/css/dpad.css", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(LittleFS, "/css/dpad.css", "text/css");
@@ -1309,18 +1345,18 @@ void loopClientCleanup();
 void printClientList();
 
 void setup() {
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
   Serial.begin(115200);
-  while(!Serial) delay(10);
-  delay(2000);
 
   Serial.println("MiniSumo QT PY Pico LedMatrix and DFR8x8");
 
   mountLittleFSAndLoadSettings();
+  loadLastGoodFromNvs();
   connectToWiFi();
+  setupWebServer();
   setupI2C();
   setupLedMatrix();
   setupDFR8x8();
-  setupWebServer();
   setupQwiicMotorDriver();
 }
 

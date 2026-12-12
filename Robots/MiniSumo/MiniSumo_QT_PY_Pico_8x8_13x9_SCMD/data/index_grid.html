@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8×8 Grid</title>
-<link rel="stylesheet" href="/css/dpad.css?v=9">
+<link rel="stylesheet" href="/css/dpad.css?v=10">
 </head>
 
 <body>
@@ -28,6 +28,7 @@
 </div>
 
 <div class="grid-container">
+    <div id="mainThrottleLeft" aria-label="Left throttle"></div>
     <div class="grid-wrapper">
         <div id="grid8x8" class="grid">
 
@@ -67,6 +68,7 @@
         </div>
         <div id="countdown" class="countdown-overlay" hidden>5</div>
     </div>
+    <div id="mainThrottleRight" aria-label="Right throttle"></div>
 </div>
 
 <div class="side-switch-row">
@@ -163,6 +165,10 @@
                 <option value="fwRightTurn">FW Right Turn</option>
                 <option value="fwLeftTurn">FW Left Turn</option>
             </select>
+            <div class="settings-throttles">
+                <div id="settingsThrottleLeft" aria-label="Left motor test throttle"></div>
+                <div id="settingsThrottleRight" aria-label="Right motor test throttle"></div>
+            </div>
         </div>
         </div>
     </div>
@@ -170,6 +176,7 @@
 
 <div id="snackbar-container"></div>
 
-<script src="/js/grid.js?v=19"></script>
+<script src="/js/throttle_bar.js?v=1"></script>
+<script src="/js/grid.js?v=21"></script>
 </body>
 </html>

@@ -303,14 +303,67 @@ select {
 .action-btn:active { background: #666; }
 
 /* 8×8 grid */
-.grid-container { margin-top: 20px; }
+.grid-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    margin: 20px auto 0;
+}
+
+.throttle-bar {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: #111;
+    border: 2px solid #9b4dff;
+}
+
+.throttle-bar-mid {
+    flex: 0 0 2px;
+    background: #9b4dff;
+}
+
+.throttle-bar-half {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.throttle-bar-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    background: #ce93d8;
+}
+
+.throttle-bar-half-fw .throttle-bar-fill {
+    bottom: 0;
+}
+
+.throttle-bar-half-rv .throttle-bar-fill {
+    top: 0;
+}
+
+.settings-throttles {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 20px;
+}
 
 .grid-wrapper {
     position: relative;
     display: inline-block;
+    flex: 0 0 auto;
     width: auto;
     max-width: none;
-    margin: 0 auto;
+    margin: 0;
     text-align: center;
 }
 
