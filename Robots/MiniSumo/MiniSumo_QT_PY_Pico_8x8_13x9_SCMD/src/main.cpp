@@ -190,7 +190,12 @@ int testAnimStep = 0;
 int testAnimCycles = 0;
 
 unsigned long INTERVAL_ANIMATION = 50;        // default 20 FPS
+unsigned long INTERVAL_THROTTLE = 200;        // 5 Hz motor percent updates
 unsigned long INTERVAL_CLIENT_CLEANUP = 5000; // 5 seconds
+unsigned long lastThrottleTime = 0;
+int8_t lastSentThrottleLeft = 0;
+int8_t lastSentThrottleRight = 0;
+bool throttlePacketSent = false;
 
 enum CalibratePhase { CALIB_IDLE, CALIB_FORWARD, CALIB_REVERSE };
 CalibratePhase calibPhase = CALIB_IDLE;
@@ -985,6 +990,9 @@ void handleCommand(const String& msg, AsyncWebSocketClient* client) {
   } 
 }
 
+void sendMotorMeters();
+void sendMotorMetersTo(AsyncWebSocketClient* client);
+
 // ------------------------------------------------------------
 // Web Server + WebSocket setup
 // ------------------------------------------------------------
@@ -1015,6 +1023,7 @@ void setupWebServer() {
           safeTextClient(client, String("HYSTERESIS_MM:") + hysteresisMm);
           safeTextClient(client, String("MODE:") + (sendMode == MODE_BITMASK ? "1" : "0"));
           safeTextClient(client, String("SENSORS:") + sensorViewName());
+          sendMotorMetersTo(client);
           return;
       }
 
@@ -1341,6 +1350,7 @@ void setupQwiicMotorDriver(){
 void loopMiniSumoOpponent();
 void loopMatch();
 void loopAnimation();
+void loopThrottle();
 void loopClientCleanup();
 void printClientList();
 
@@ -1366,6 +1376,7 @@ void loop() {
   loopAnimation();
   loopClientCleanup();
   loopCalibrate();
+  loopThrottle();
 
 
   delay(20);
@@ -1597,6 +1608,50 @@ void sendBitGrid() {
   }
 
   safeBinaryAll((uint8_t*)&bits, sizeof(bits));
+}
+
+static int8_t motorCommandPercent(int signed256) {
+  const int absv = signed256 < 0 ? -signed256 : signed256;
+  int pct = (absv * 100 + 127) / 255;
+  if (pct > 100) pct = 100;
+  return (int8_t)(signed256 < 0 ? -pct : pct);
+}
+
+static void fillMotorPercents(int8_t* out) {
+  out[0] = motorCommandPercent(leftMotor256);
+  out[1] = motorCommandPercent(rightMotor256);
+}
+
+void sendMotorMetersTo(AsyncWebSocketClient* client) {
+  int8_t packet[2];
+  fillMotorPercents(packet);
+  lastSentThrottleLeft = packet[0];
+  lastSentThrottleRight = packet[1];
+  throttlePacketSent = true;
+  lastThrottleTime = millis();
+  safeBinaryClient(client, reinterpret_cast<uint8_t*>(packet), sizeof(packet));
+}
+
+void sendMotorMeters() {
+  int8_t packet[2];
+  fillMotorPercents(packet);
+  lastSentThrottleLeft = packet[0];
+  lastSentThrottleRight = packet[1];
+  throttlePacketSent = true;
+  lastThrottleTime = millis();
+  safeBinaryAll(reinterpret_cast<uint8_t*>(packet), sizeof(packet));
+}
+
+void loopThrottle() {
+  if (ws.count() == 0) return;
+  int8_t packet[2];
+  fillMotorPercents(packet);
+  const bool changed = !throttlePacketSent
+      || packet[0] != lastSentThrottleLeft
+      || packet[1] != lastSentThrottleRight;
+  if (!changed) return;
+  if (throttlePacketSent && (millis() - lastThrottleTime < INTERVAL_THROTTLE)) return;
+  sendMotorMeters();
 }
 
 

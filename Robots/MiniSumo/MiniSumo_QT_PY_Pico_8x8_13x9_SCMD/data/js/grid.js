@@ -160,6 +160,12 @@ function connectWebSocket() {
         // DO NOT update PKT here — PKT is UI-driven
         // document.getElementById("pkt").textContent = pad3(buf.byteLength);
 
+        if (buf.byteLength === 2) {
+            const view = new DataView(buf);
+            applyLiveThrottles(view.getInt8(0), view.getInt8(1));
+            return;
+        }
+
         frameCount++;
         updateFPS();   // backend FPS measurement
 
@@ -331,36 +337,16 @@ let mainThrottleLeft = null;
 let mainThrottleRight = null;
 let settingsThrottleLeft = null;
 let settingsThrottleRight = null;
-let motorTestRunning = false;
-let motorTestReversed = false;
-let motorTestReverseTimer = null;
-const MOTOR_TEST_PHASE_MS = 3000;
+let lastThrottleLeft = 0;
+let lastThrottleRight = 0;
 
-function motorTestPercents(choice, powerPercent) {
-    const power = Number(powerPercent) || 0;
-    const half = Math.round(power / 2);
-    if (choice === "driveLeft") return { left: power, right: 0 };
-    if (choice === "driveRight") return { left: 0, right: power };
-    if (choice === "driveBoth") return { left: power, right: power };
-    if (choice === "fwRightTurn") return { left: power, right: half };
-    if (choice === "fwLeftTurn") return { left: half, right: power };
-    return { left: 0, right: 0 };
-}
-
-function applyMotorTestThrottles(choice, powerPercent, reverse) {
-    const cmd = motorTestPercents(choice, powerPercent);
-    const sign = reverse ? -1 : 1;
-    if (mainThrottleLeft) mainThrottleLeft.setFromSigned(sign * cmd.left);
-    if (mainThrottleRight) mainThrottleRight.setFromSigned(sign * cmd.right);
-    if (settingsThrottleLeft) settingsThrottleLeft.setFromSigned(sign * cmd.left);
-    if (settingsThrottleRight) settingsThrottleRight.setFromSigned(sign * cmd.right);
-}
-
-function clearMotorTestThrottles() {
-    if (mainThrottleLeft) mainThrottleLeft.setPercents(0, 0);
-    if (mainThrottleRight) mainThrottleRight.setPercents(0, 0);
-    if (settingsThrottleLeft) settingsThrottleLeft.setPercents(0, 0);
-    if (settingsThrottleRight) settingsThrottleRight.setPercents(0, 0);
+function applyLiveThrottles(leftPct, rightPct) {
+    lastThrottleLeft = leftPct;
+    lastThrottleRight = rightPct;
+    if (mainThrottleLeft) mainThrottleLeft.setFromSigned(leftPct);
+    if (mainThrottleRight) mainThrottleRight.setFromSigned(rightPct);
+    if (settingsThrottleLeft) settingsThrottleLeft.setFromSigned(leftPct);
+    if (settingsThrottleRight) settingsThrottleRight.setFromSigned(rightPct);
 }
 
 function createThrottleBars() {
@@ -373,25 +359,15 @@ function createThrottleBars() {
 function resetCalibrateSelect() {
     const sel = document.getElementById("calibrateSelect");
     if (!sel) return;
-    if (motorTestReverseTimer) {
-        clearTimeout(motorTestReverseTimer);
-        motorTestReverseTimer = null;
-    }
     sel.disabled = false;
     sel.value = "";
-    motorTestRunning = false;
-    motorTestReversed = false;
-    clearMotorTestThrottles();
 }
 
 function runCalibrateChoice() {
     const sel = document.getElementById("calibrateSelect");
     if (!sel) return;
     const choice = sel.value;
-    if (!choice) {
-        clearMotorTestThrottles();
-        return;
-    }
+    if (!choice) return;
 
     const actions = {
         driveLeft: "calibrateDriveLeft",
@@ -403,21 +379,8 @@ function runCalibrateChoice() {
     const action = actions[choice];
     if (!action) return;
 
-    const powerSelect = document.getElementById("powerSelect");
-    const power = powerSelect ? parseInt(powerSelect.value, 10) : 0;
-    motorTestRunning = true;
-    motorTestReversed = false;
-    applyMotorTestThrottles(choice, power, false);
     sel.disabled = true;
     sendAction(action);
-    if (motorTestReverseTimer) clearTimeout(motorTestReverseTimer);
-    motorTestReverseTimer = setTimeout(() => {
-        motorTestReverseTimer = null;
-        if (!motorTestRunning) return;
-        motorTestReversed = true;
-        const livePower = document.getElementById("powerSelect");
-        applyMotorTestThrottles(choice, livePower ? parseInt(livePower.value, 10) : power, true);
-    }, MOTOR_TEST_PHASE_MS);
     setTimeout(() => {
         if (sel.disabled) resetCalibrateSelect();
     }, 7000);
@@ -542,12 +505,7 @@ function setupControls() {
     const powerSelect = document.getElementById("powerSelect");
     powerSelect.onchange = () => {
         if (applyingSettings) return;
-        const power = parseInt(powerSelect.value, 10);
-        postSetting({ powerPercent: power });
-        const sel = document.getElementById("calibrateSelect");
-        if (motorTestRunning && sel && sel.value) {
-            applyMotorTestThrottles(sel.value, power, motorTestReversed);
-        }
+        postSetting({ powerPercent: parseInt(powerSelect.value, 10) });
     };
 
     loadSettings();
