@@ -379,8 +379,10 @@ function runCalibrateChoice() {
     const action = actions[choice];
     if (!action) return;
 
+    const powerSelect = document.getElementById("powerSelect");
+    const power = powerSelect ? parseInt(powerSelect.value, 10) : 25;
     sel.disabled = true;
-    sendAction(action);
+    sendAction(action, { powerPercent: power });
     setTimeout(() => {
         if (sel.disabled) resetCalibrateSelect();
     }, 7000);

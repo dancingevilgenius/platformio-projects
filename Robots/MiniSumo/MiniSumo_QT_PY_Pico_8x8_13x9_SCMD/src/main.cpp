@@ -822,6 +822,8 @@ void startCalibrate(int leftPct, int rightPct, bool ofPowerSetting, const char* 
   Serial.print(leftPct);
   Serial.print("% R=");
   Serial.print(rightPct);
+  Serial.print("% of Power ");
+  Serial.print(motorPowerPercent);
   Serial.println("% for 3s");
   applyCalibDrive(true);
 }
@@ -1248,6 +1250,9 @@ void setupWebServer() {
 
       if (doc["action"].is<const char*>()) {
         String action = doc["action"].as<String>();
+        if (!doc["powerPercent"].isNull()) {
+          setMotorPowerPercent(doc["powerPercent"].as<int>());
+        }
         if (action == "start"){
           animationRunning = true;
           String side = "center";
