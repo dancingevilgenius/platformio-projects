@@ -22,13 +22,13 @@
     "xOffset": 2,
     "invalidVal": 4000,
     "maxDist": 570,
-    "edgeRedMinCm": 10,
-    "edgeYellowMinCm": 15,
+    "edgeRedMinCm": 16,
+    "edgeYellowMinCm": 20,
     "opponentMaxCm": 57,
-    "hysteresisMm": 2
+    "hysteresisMm": 3
   },
   "display": {
-    "mode": "full",
+    "mode": "bitmask",
     "sensors": "both"
   },
   "lastGoodConnection": {

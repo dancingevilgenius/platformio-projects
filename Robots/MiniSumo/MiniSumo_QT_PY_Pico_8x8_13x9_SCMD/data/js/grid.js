@@ -113,7 +113,8 @@ function connectWebSocket() {
                 const mode = event.data.substring(5);
                 const modeSelect = document.getElementById("modeSelect");
                 if (modeSelect) {
-                    modeSelect.value = (mode === "1" || mode === "bitmask" || mode === "bit") ? "1" : "0";
+                    beginApplyingSettings();
+                    modeSelect.value = isBitmaskMode(mode) ? "1" : "0";
                     const pkt = (modeSelect.value === "0") ? 256 : 8;
                     document.getElementById("pkt").textContent = pad3(pkt);
                 }
@@ -257,6 +258,21 @@ function setEdgeMinSelect(id, cm) {
 }
 
 let applyingSettings = false;
+let applyingSettingsTimer = 0;
+
+function isBitmaskMode(mode) {
+    const m = String(mode || "").trim().toLowerCase();
+    return m === "1" || m === "bit" || m.startsWith("bit");
+}
+
+function beginApplyingSettings() {
+    applyingSettings = true;
+    if (applyingSettingsTimer) clearTimeout(applyingSettingsTimer);
+    applyingSettingsTimer = setTimeout(() => {
+        applyingSettings = false;
+        applyingSettingsTimer = 0;
+    }, 750);
+}
 
 function postSetting(fields) {
     fetch("/settings", {
@@ -267,11 +283,11 @@ function postSetting(fields) {
 }
 
 function applyLoadedSettings(data) {
-    applyingSettings = true;
+    beginApplyingSettings();
     const modeSelect = document.getElementById("modeSelect");
     const sensorSelect = document.getElementById("sensorSelect");
     if (modeSelect && data.mode) {
-        modeSelect.value = (data.mode === "bitmask" || data.mode === "1" || data.mode === "bit") ? "1" : "0";
+        modeSelect.value = isBitmaskMode(data.mode) ? "1" : "0";
         const pkt = (modeSelect.value === "0") ? 256 : 8;
         document.getElementById("pkt").textContent = pad3(pkt);
     }
@@ -293,7 +309,6 @@ function applyLoadedSettings(data) {
     if (powerSelect && data.powerPercent != null) {
         powerSelect.value = String(data.powerPercent);
     }
-    applyingSettings = false;
 }
 
 function loadSettings() {
@@ -409,8 +424,8 @@ function setupControls() {
     const yellowMinSelect = document.getElementById("yellowMinSelect");
     const opponentMaxSelect = document.getElementById("opponentMaxSelect");
 
-    fillCmSelect(redMinSelect, 10, 20, 10);
-    fillCmSelect(yellowMinSelect, 15, 30, 15);
+    fillCmSelect(redMinSelect, 10, 20, 16);
+    fillCmSelect(yellowMinSelect, 15, 30, 20);
     fillCmSelect(opponentMaxSelect, 15, 75, 57);
 
     let running = true;
@@ -502,4 +517,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const modeSelect = document.getElementById("modeSelect");
     const pkt = (modeSelect.value === "0") ? 256 : 8;
     document.getElementById("pkt").textContent = pad3(pkt);
+
+    window.addEventListener("pageshow", loadSettings);
 });

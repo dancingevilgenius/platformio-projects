@@ -122,10 +122,10 @@ Adafruit_IS31FL3741_QT ledmatrix;
 int X_OFFSET = 2;
 int INVALID_VAL = 4000;
 int MAX_DIST = 570;
-int edgeRedMinCm = 10;     // bottom row (y = 7)
-int edgeYellowMinCm = 15;  // next row up (y = 6)
+int edgeRedMinCm = 16;     // bottom row (y = 7)
+int edgeYellowMinCm = 20;  // next row up (y = 6)
 int opponentMaxCm = 57;    // green rows, y = 0..4
-int hysteresisMm = 2;      // dead band around each distance threshold
+int hysteresisMm = 3;      // dead band around each distance threshold
 
 // 8 rows × 10 columns = 80 RGB cells
 uint32_t colorGrid[8][8] = {0};
@@ -167,7 +167,7 @@ unsigned long testAnimStart = 0;
 int testAnimStep = 0;
 int testAnimCycles = 0;
 
-unsigned long INTERVAL_ANIMATION = 100;       // default 10 FPS
+unsigned long INTERVAL_ANIMATION = 50;        // default 20 FPS
 unsigned long INTERVAL_CLIENT_CLEANUP = 5000; // 5 seconds
 
 enum CalibratePhase { CALIB_IDLE, CALIB_FORWARD, CALIB_REVERSE };
@@ -179,7 +179,7 @@ const char* calibDoneMessage = "CALIBRATE_DONE";
 static const unsigned long CALIB_PHASE_MS = 3000;
 
 enum SendMode { MODE_FULL, MODE_BITMASK };
-SendMode sendMode = MODE_FULL;
+SendMode sendMode = MODE_BITMASK;
 
 // Both: every row. Edge: yellow (y=6) and red (y=7). Opponent: green (y<=4).
 enum SensorView { SENSORS_BOTH, SENSORS_EDGE, SENSORS_OPPONENT };
@@ -348,7 +348,10 @@ static void setMotorPowerPercent(int percent) {
 static void applyModeString(String m) {
   m.trim();
   m.toLowerCase();
-  sendMode = (m.startsWith("1") || m.startsWith("bit")) ? MODE_BITMASK : MODE_FULL;
+  // Default bitmask; only an explicit RGB request switches to full frames.
+  sendMode = (m.startsWith("0") || m.startsWith("full") || m.startsWith("rgb"))
+                 ? MODE_FULL
+                 : MODE_BITMASK;
 }
 
 static void applySensorString(String view) {
@@ -475,7 +478,11 @@ void loadMiniSumoSettings() {
   }
   if (doc["display"].is<JsonObject>()) {
     JsonObjectConst display = doc["display"].as<JsonObjectConst>();
-    applyModeString(display["mode"] | "full");
+    if (display["mode"].is<const char*>()) {
+      applyModeString(String(display["mode"].as<const char*>()));
+    } else {
+      applyModeString("bitmask");
+    }
     applySensorString(display["sensors"] | "both");
   }
   if (doc["lastGoodConnection"].is<JsonObject>()) {
@@ -484,7 +491,10 @@ void loadMiniSumoSettings() {
     lastGoodPassword = lastGood["password"] | "";
   }
 
-  Serial.printf("Loaded %s\n", SETTINGS_PATH);
+  Serial.printf("Loaded %s mode=%s sensors=%s\n",
+                SETTINGS_PATH,
+                (sendMode == MODE_BITMASK) ? "bitmask" : "full",
+                sensorViewName());
   if (lastGoodSsid.length() > 0) {
     Serial.print("lastGoodConnection SSID: ");
     Serial.println(lastGoodSsid);
@@ -870,7 +880,7 @@ void handleCommand(const String& msg, AsyncWebSocketClient* client) {
   }
   else if (msg.startsWith("FPS:")) {
     int fps = msg.substring(4).toInt();
-    fps = constrain(fps, 1, 60);
+    fps = constrain(fps, 12, 20);
     INTERVAL_ANIMATION = 1000UL / fps;
     Serial.print("FPS:");
     Serial.println(fps);
