@@ -138,6 +138,15 @@ function connectWebSocket() {
                 return;
             }
 
+            if (event.data.startsWith("HYSTERESIS_MM:")) {
+                const hysteresisSelect = document.getElementById("hysteresisSelect");
+                const mm = event.data.substring(14);
+                if (hysteresisSelect && [...hysteresisSelect.options].some((opt) => opt.value === mm)) {
+                    hysteresisSelect.value = mm;
+                }
+                return;
+            }
+
             if (event.data.startsWith("SNACK:")) {
                 const parts = event.data.split(":");
                 const type = parts[1];
@@ -273,6 +282,13 @@ function applyLoadedSettings(data) {
     if (data.edgeRedMinCm != null) setEdgeMinSelect("redMinSelect", data.edgeRedMinCm);
     if (data.edgeYellowMinCm != null) setEdgeMinSelect("yellowMinSelect", data.edgeYellowMinCm);
     if (data.opponentMaxCm != null) setEdgeMinSelect("opponentMaxSelect", data.opponentMaxCm);
+    const hysteresisSelect = document.getElementById("hysteresisSelect");
+    if (hysteresisSelect && data.hysteresisMm != null) {
+        const mm = String(data.hysteresisMm);
+        if ([...hysteresisSelect.options].some((opt) => opt.value === mm)) {
+            hysteresisSelect.value = mm;
+        }
+    }
     const powerSelect = document.getElementById("powerSelect");
     if (powerSelect && data.powerPercent != null) {
         powerSelect.value = String(data.powerPercent);
@@ -435,6 +451,11 @@ function setupControls() {
     opponentMaxSelect.onchange = () => {
         if (applyingSettings) return;
         postSetting({ opponentMaxCm: parseInt(opponentMaxSelect.value, 10) });
+    };
+    const hysteresisSelect = document.getElementById("hysteresisSelect");
+    hysteresisSelect.onchange = () => {
+        if (applyingSettings) return;
+        postSetting({ hysteresisMm: parseInt(hysteresisSelect.value, 10) });
     };
     const powerSelect = document.getElementById("powerSelect");
     powerSelect.onchange = () => {

@@ -24,7 +24,8 @@
     "maxDist": 570,
     "edgeRedMinCm": 10,
     "edgeYellowMinCm": 15,
-    "opponentMaxCm": 57
+    "opponentMaxCm": 57,
+    "hysteresisMm": 2
   },
   "display": {
     "mode": "full",

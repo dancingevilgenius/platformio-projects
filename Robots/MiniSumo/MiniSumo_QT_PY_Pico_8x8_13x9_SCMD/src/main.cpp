@@ -125,6 +125,7 @@ int MAX_DIST = 570;
 int edgeRedMinCm = 10;     // bottom row (y = 7)
 int edgeYellowMinCm = 15;  // next row up (y = 6)
 int opponentMaxCm = 57;    // green rows, y = 0..4
+int hysteresisMm = 2;      // dead band around each distance threshold
 
 // 8 rows × 10 columns = 80 RGB cells
 uint32_t colorGrid[8][8] = {0};
@@ -132,6 +133,16 @@ uint32_t colorGrid[8][8] = {0};
 
 DFRobot_MatrixLidar_I2C tof(0x33, &Wire1);
 uint16_t lidarGrid[64];
+static uint16_t lidarPrev1[64];
+static uint16_t lidarPrev2[64];
+static uint8_t cellFlipCount[8][8];
+
+static int median3(int a, int b, int c) {
+  if (a > b) { int t = a; a = b; b = t; }
+  if (b > c) { int t = b; b = c; c = t; }
+  if (a > b) { int t = a; a = b; b = t; }
+  return b;
+}
 
 // ------------------------------------------------------------
 // Web Server + WebSocket
@@ -374,6 +385,7 @@ void saveMiniSumoSettings() {
   lidar["edgeRedMinCm"] = edgeRedMinCm;
   lidar["edgeYellowMinCm"] = edgeYellowMinCm;
   lidar["opponentMaxCm"] = opponentMaxCm;
+  lidar["hysteresisMm"] = hysteresisMm;
 
   JsonObject display = doc["display"].to<JsonObject>();
   display["mode"] = (sendMode == MODE_BITMASK) ? "bitmask" : "full";
@@ -396,13 +408,14 @@ void saveMiniSumoSettings() {
   serializeJsonPretty(doc, file);
   file.flush();
   file.close();
-  Serial.printf("Saved %s mode=%s sensors=%s red=%d yellow=%d opponentMax=%d power=%d\n",
+  Serial.printf("Saved %s mode=%s sensors=%s red=%d yellow=%d opponentMax=%d hyst=%d power=%d\n",
                 SETTINGS_PATH,
                 (sendMode == MODE_BITMASK) ? "bitmask" : "full",
                 sensorViewName(),
                 edgeRedMinCm,
                 edgeYellowMinCm,
                 opponentMaxCm,
+                hysteresisMm,
                 motorPowerPercent);
 }
 
@@ -458,6 +471,7 @@ void loadMiniSumoSettings() {
     edgeRedMinCm = clampCm(lidar["edgeRedMinCm"] | edgeRedMinCm, 10, 20);
     edgeYellowMinCm = clampCm(lidar["edgeYellowMinCm"] | edgeYellowMinCm, 15, 30);
     opponentMaxCm = clampCm(lidar["opponentMaxCm"] | opponentMaxCm, 15, 75);
+    hysteresisMm = clampCm(lidar["hysteresisMm"] | hysteresisMm, 2, 5);
   }
   if (doc["display"].is<JsonObject>()) {
     JsonObjectConst display = doc["display"].as<JsonObjectConst>();
@@ -891,6 +905,12 @@ void handleCommand(const String& msg, AsyncWebSocketClient* client) {
     Serial.print("opponentMaxCm:");
     Serial.println(opponentMaxCm);
   }
+  else if (msg.startsWith("HYSTERESIS_MM:")) {
+    hysteresisMm = clampCm(msg.substring(msg.indexOf(':') + 1).toInt(), 2, 5);
+    saveMiniSumoSettings();
+    Serial.print("hysteresisMm:");
+    Serial.println(hysteresisMm);
+  }
   else if (msg.startsWith("SNACK:")) {
     int p1 = msg.indexOf(':', 6);
     if (p1 > 0) {
@@ -949,6 +969,7 @@ void setupWebServer() {
                         client->id(),
                         client->remoteIP().toString().c_str());
           safeTextClient(client, String("EDGE_MIN:") + edgeRedMinCm + "," + edgeYellowMinCm + "," + opponentMaxCm);
+          safeTextClient(client, String("HYSTERESIS_MM:") + hysteresisMm);
           safeTextClient(client, String("MODE:") + (sendMode == MODE_BITMASK ? "1" : "0"));
           safeTextClient(client, String("SENSORS:") + sensorViewName());
           return;
@@ -1064,6 +1085,7 @@ void setupWebServer() {
     doc["edgeRedMinCm"] = edgeRedMinCm;
     doc["edgeYellowMinCm"] = edgeYellowMinCm;
     doc["opponentMaxCm"] = opponentMaxCm;
+    doc["hysteresisMm"] = hysteresisMm;
     doc["powerPercent"] = motorPowerPercent;
     String body;
     serializeJson(doc, body);
@@ -1097,6 +1119,9 @@ void setupWebServer() {
       }
       if (!doc["opponentMaxCm"].isNull()) {
         opponentMaxCm = clampCm(doc["opponentMaxCm"].as<int>(), 15, 75);
+      }
+      if (!doc["hysteresisMm"].isNull()) {
+        hysteresisMm = clampCm(doc["hysteresisMm"].as<int>(), 2, 5);
       }
       if (!doc["powerPercent"].isNull()) {
         setMotorPowerPercent(doc["powerPercent"].as<int>());
@@ -1306,16 +1331,47 @@ void loopMiniSumoOpponent() {
 
   for (uint8_t y = 0; y < 8; y++) {
     for (uint8_t x = 0; x < 8; x++) {
-      int d_mm = lidarGrid[y * 8 + x];
-      uint32_t color = 0;
+      const uint8_t i = y * 8 + x;
+      const int rawMm = lidarGrid[i];
+      int d_mm = median3(rawMm, lidarPrev1[i], lidarPrev2[i]);
+      lidarPrev2[i] = lidarPrev1[i];
+      lidarPrev1[i] = (uint16_t)rawMm;
 
-      // Edge rows: off at or under the minimum, yellow/red once farther than it.
-      if (y == 6 || y == 7) {
+      uint32_t color = 0;
+      const uint32_t prevColor = colorGrid[y][x];
+      const bool wasOn = (prevColor != 0);
+      bool decided = false;
+      bool on = wasOn;
+
+      // 0 is a missed sample, not a real distance — keep the previous cell.
+      if (d_mm == 0) {
+        color = prevColor;
+        decided = true;
+      } else if (y == 6 || y == 7) {
         const int minMm = ((y == 7) ? edgeRedMinCm : edgeYellowMinCm) * 10;
-        if (d_mm > minMm) color = (y == 7) ? 0xFF0000 : 0xFFFF00;
+        const int onMm = minMm + hysteresisMm;
+        const int offMm = minMm - hysteresisMm;
+        on = wasOn ? (d_mm > offMm) : (d_mm > onMm);
+        if (on) color = (y == 7) ? 0xFF0000 : 0xFFFF00;
       } else if (y <= 4) {
         const int maxMm = opponentMaxCm * 10;
-        if (d_mm > 0 && d_mm <= maxMm) color = 0x00FF00;
+        const int onMm = maxMm - hysteresisMm;
+        const int offMm = maxMm + hysteresisMm;
+        on = wasOn ? (d_mm <= offMm) : (d_mm <= onMm);
+        if (on) color = 0x00FF00;
+      } else {
+        decided = true;
+      }
+
+      // One noisy frame cannot flip a cell; two agreeing frames can.
+      if (!decided) {
+        if (on == wasOn) {
+          cellFlipCount[y][x] = 0;
+        } else if (++cellFlipCount[y][x] < 2) {
+          color = prevColor;
+        } else {
+          cellFlipCount[y][x] = 0;
+        }
       }
 
       if (color == 0x00FF00) {
