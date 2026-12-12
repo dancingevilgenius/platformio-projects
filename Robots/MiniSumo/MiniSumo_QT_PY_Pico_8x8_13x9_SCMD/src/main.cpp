@@ -173,9 +173,10 @@ unsigned long INTERVAL_CLIENT_CLEANUP = 5000; // 5 seconds
 enum CalibratePhase { CALIB_IDLE, CALIB_FORWARD, CALIB_REVERSE };
 CalibratePhase calibPhase = CALIB_IDLE;
 unsigned long calibPhaseStart = 0;
-bool calibUseLeft = false;
-bool calibUseRight = false;
-const char* calibDoneMessage = "CALIBRATE_DONE";
+int calibLeftPct = 100;
+int calibRightPct = 100;
+bool calibScaleFromPower = true;
+const char* calibDoneMessage = "CALIBRATE_DRIVE_DONE";
 static const unsigned long CALIB_PHASE_MS = 3000;
 
 enum SendMode { MODE_FULL, MODE_BITMASK };
@@ -759,58 +760,55 @@ void stopCalibMotors() {
 }
 
 void applyCalibDrive(bool forward) {
-  if (calibUseLeft) {
-    const uint8_t dir = forward ? LEFT_DIR_FW : LEFT_DIR_RV;
-    const float factor = forward ? LEFT_FW_FACTOR : LEFT_RV_FACTOR;
-    myMotorDriver.setDrive(LEFT_MOTOR, dir, (int)(fullMotorPower() * factor));
-  } else {
-    myMotorDriver.setDrive(LEFT_MOTOR, LEFT_DIR_FW, 0);
-  }
-
-  if (calibUseRight) {
-    const uint8_t dir = forward ? RIGHT_DIR_FW : RIGHT_DIR_RV;
-    const float factor = forward ? RIGHT_FW_FACTOR : RIGHT_RV_FACTOR;
-    myMotorDriver.setDrive(RIGHT_MOTOR, dir, (int)(fullMotorPower() * factor));
-  } else {
-    myMotorDriver.setDrive(RIGHT_MOTOR, RIGHT_DIR_FW, 0);
-  }
+  const int scale = calibScaleFromPower ? fullMotorPower() : 255;
+  const int left = (scale * calibLeftPct) / 100;
+  const int right = (scale * calibRightPct) / 100;
+  const int sign = forward ? 1 : -1;
+  driveSigned(sign * left, sign * right);
 }
 
-void startCalibrate(bool useLeft, bool useRight, const char* label, const char* doneMessage) {
+void startCalibrate(int leftPct, int rightPct, bool ofPowerSetting, const char* label) {
   if (matchPhase != MATCH_IDLE) {
-    Serial.println("Calibration ignored while a match is active");
+    Serial.println("Motor test ignored while a match is active");
     return;
   }
   if (calibPhase != CALIB_IDLE) {
-    Serial.println("Calibration already running");
+    Serial.println("Motor test already running");
     return;
   }
-  calibUseLeft = useLeft;
-  calibUseRight = useRight;
-  calibDoneMessage = doneMessage;
+  calibLeftPct = leftPct;
+  calibRightPct = rightPct;
+  calibScaleFromPower = ofPowerSetting;
+  calibDoneMessage = "CALIBRATE_DRIVE_DONE";
   calibPhase = CALIB_FORWARD;
   calibPhaseStart = millis();
   Serial.print(label);
-  Serial.print(": forward ");
-  Serial.print(motorPowerPercent);
+  Serial.print(": forward L=");
+  Serial.print(leftPct);
+  Serial.print("% R=");
+  Serial.print(rightPct);
   Serial.println("% for 3s");
   applyCalibDrive(true);
 }
 
-void startCalibrateSensor() {
-  startCalibrate(true, true, "Calibrate Sensor", "CALIBRATE_SENSOR_DONE");
-}
-
 void startCalibrateDriveLeft() {
-  startCalibrate(true, false, "Drive Left Side", "CALIBRATE_DRIVE_DONE");
+  startCalibrate(100, 0, true, "Drive Left Side");
 }
 
 void startCalibrateDriveRight() {
-  startCalibrate(false, true, "Drive Right Side", "CALIBRATE_DRIVE_DONE");
+  startCalibrate(0, 100, true, "Drive Right Side");
 }
 
 void startCalibrateDriveBoth() {
-  startCalibrate(true, true, "Drive Both Sides", "CALIBRATE_DRIVE_DONE");
+  startCalibrate(100, 100, true, "Drive Both Sides");
+}
+
+void startCalibrateFwRightTurn() {
+  startCalibrate(100, 50, true, "FW Right Turn");
+}
+
+void startCalibrateFwLeftTurn() {
+  startCalibrate(50, 100, true, "FW Left Turn");
 }
 
 void applyStartSide(const String& side) {
@@ -846,8 +844,10 @@ void loopCalibrate() {
   if (calibPhase == CALIB_FORWARD) {
     calibPhase = CALIB_REVERSE;
     calibPhaseStart = millis();
-    Serial.print("Calibration: reverse ");
-    Serial.print(motorPowerPercent);
+    Serial.print("Motor test: reverse L=");
+    Serial.print(calibLeftPct);
+    Serial.print("% R=");
+    Serial.print(calibRightPct);
     Serial.println("% for 3s");
     applyCalibDrive(false);
     return;
@@ -855,7 +855,7 @@ void loopCalibrate() {
 
   stopCalibMotors();
   calibPhase = CALIB_IDLE;
-  Serial.println("Calibration: done");
+  Serial.println("Motor test: done");
   safeTextAll(calibDoneMessage);
 }
 
@@ -939,8 +939,11 @@ void handleCommand(const String& msg, AsyncWebSocketClient* client) {
   else if (msg == "CALIBRATE" || msg == "CALIBRATE_DRIVE" || msg == "CALIBRATE_DRIVE_BOTH") {
     startCalibrateDriveBoth();
   }
-  else if (msg == "CALIBRATE_SENSOR") {
-    startCalibrateSensor();
+  else if (msg == "CALIBRATE_FW_RIGHT_TURN") {
+    startCalibrateFwRightTurn();
+  }
+  else if (msg == "CALIBRATE_FW_LEFT_TURN") {
+    startCalibrateFwLeftTurn();
   }
   else if (msg == "HEALTHCHECK") {
     Serial.println("HEALTHCHECK command received");
@@ -1222,8 +1225,11 @@ void setupWebServer() {
         if (action == "calibrateDrive" || action == "calibrateDriveBoth") {
           startCalibrateDriveBoth();
         }
-        if (action == "calibrateSensor") {
-          startCalibrateSensor();
+        if (action == "calibrateFwRightTurn") {
+          startCalibrateFwRightTurn();
+        }
+        if (action == "calibrateFwLeftTurn") {
+          startCalibrateFwLeftTurn();
         }
       }
 

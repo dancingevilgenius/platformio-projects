@@ -62,9 +62,13 @@ select {
 
 .settings-card {
     position: relative;
+    display: flex;
+    flex-direction: column;
     width: min(92vw, 360px);
+    height: 92vh;
+    max-height: 92vh;
     box-sizing: border-box;
-    padding: 56px 20px 20px;
+    padding: 48px 20px 16px;
     background: #1c1c1c;
     border: 1px solid #555;
     border-radius: 14px;
@@ -83,6 +87,51 @@ select {
 }
 
 .settings-card .bottom-buttons { margin-top: 16px; }
+
+.settings-tabs {
+    display: flex;
+    margin: 12px -20px 0;
+    border-bottom: 1px solid #444;
+}
+
+.settings-tab {
+    flex: 1;
+    height: 48px;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #9e9e9e;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.settings-tab.is-active {
+    background: transparent;
+    color: #90caf9;
+    border-bottom-color: #90caf9;
+}
+
+.settings-tab:active {
+    background: rgba(144, 202, 249, 0.12);
+}
+
+.settings-panels {
+    flex: 1;
+    min-height: 0;
+    margin-top: 8px;
+}
+
+.settings-panel {
+    height: 100%;
+    overflow-y: auto;
+}
+
+.settings-panel[hidden] { display: none; }
 
 .fps-row {
     display: flex;
@@ -114,14 +163,6 @@ select {
     color: #fff;
     border: 1px solid #555;
 }
-
-.settings-divider {
-    border: 0;
-    border-top: 1px solid #555;
-    margin: 20px 0 0;
-}
-
-#settingsClose { margin-top: 16px; }
 
 .countdown-overlay {
     position: absolute;

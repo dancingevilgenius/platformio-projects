@@ -98,14 +98,9 @@ function connectWebSocket() {
             }
 
             // SNACK messages
-            if (event.data === "CALIBRATE_SENSOR_DONE" || event.data === "CALIBRATE_DRIVE_DONE") {
+            if (event.data === "CALIBRATE_DRIVE_DONE") {
                 resetCalibrateSelect();
-                showSnackbar(
-                    event.data === "CALIBRATE_SENSOR_DONE"
-                        ? "Sensor calibration complete"
-                        : "Drive calibration complete",
-                    "success"
-                );
+                showSnackbar("Motor test complete", "success");
                 return;
             }
 
@@ -349,7 +344,8 @@ function runCalibrateChoice() {
         driveLeft: "calibrateDriveLeft",
         driveRight: "calibrateDriveRight",
         driveBoth: "calibrateDriveBoth",
-        sensor: "calibrateSensor"
+        fwRightTurn: "calibrateFwRightTurn",
+        fwLeftTurn: "calibrateFwLeftTurn"
     };
     const action = actions[choice];
     if (!action) return;
@@ -503,11 +499,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const settingsPopup = document.getElementById("settingsPopup");
-    const openSettings = () => { settingsPopup.hidden = false; };
+    const tabSensors = document.getElementById("settingsTabSensors");
+    const tabMotors = document.getElementById("settingsTabMotors");
+    const panelSensors = document.getElementById("settingsPanelSensors");
+    const panelMotors = document.getElementById("settingsPanelMotors");
+    const showSettingsTab = (tab) => {
+        const sensors = tab !== "motors";
+        tabSensors.classList.toggle("is-active", sensors);
+        tabMotors.classList.toggle("is-active", !sensors);
+        tabSensors.setAttribute("aria-selected", sensors ? "true" : "false");
+        tabMotors.setAttribute("aria-selected", sensors ? "false" : "true");
+        panelSensors.hidden = !sensors;
+        panelMotors.hidden = sensors;
+    };
+    const openSettings = () => {
+        showSettingsTab("sensors");
+        settingsPopup.hidden = false;
+    };
     const closeSettings = () => { settingsPopup.hidden = true; };
     document.getElementById("settingsBtn").onclick = openSettings;
+    tabSensors.onclick = () => showSettingsTab("sensors");
+    tabMotors.onclick = () => showSettingsTab("motors");
     document.getElementById("settingsArrow").onclick = closeSettings;
-    document.getElementById("settingsClose").onclick = closeSettings;
     document.getElementById("healthCheckBtn").onclick = runHealthChecks;
     document.getElementById("calibrateSelect").onchange = runCalibrateChoice;
     document.getElementById("btnStart").onclick = beginCountdown;

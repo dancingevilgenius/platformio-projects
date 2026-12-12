@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8×8 Grid</title>
-<link rel="stylesheet" href="/css/dpad.css?v=6">
+<link rel="stylesheet" href="/css/dpad.css?v=9">
 </head>
 
 <body>
@@ -93,74 +93,83 @@
             </svg>
         </button>
         <h2 id="settingsTitle">Settings</h2>
-        <div class="bottom-buttons">
-            <button id="btnRun" class="action-btn" type="button">Pause</button>
+        <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+            <button type="button" id="settingsTabSensors" class="settings-tab is-active" role="tab" aria-selected="true" aria-controls="settingsPanelSensors">Sensors</button>
+            <button type="button" id="settingsTabMotors" class="settings-tab" role="tab" aria-selected="false" aria-controls="settingsPanelMotors">Motors</button>
         </div>
-        <div class="fps-row">
-            <label for="fpsSlider">FPS:</label>
-            <input id="fpsSlider" type="range" min="12" max="20" value="20">
-            <span id="fpsSliderValue">20</span>
+        <div class="settings-panels">
+        <div id="settingsPanelSensors" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabSensors">
+            <div class="bottom-buttons">
+                <button id="btnRun" class="action-btn" type="button">Pause</button>
+            </div>
+            <div class="fps-row">
+                <label for="fpsSlider">FPS:</label>
+                <input id="fpsSlider" type="range" min="12" max="20" value="20">
+                <span id="fpsSliderValue">20</span>
+            </div>
+            <div class="fps-row">
+                <label for="modeSelect">Mode:</label>
+                <select id="modeSelect" autocomplete="off">
+                    <option value="1" selected>Bitmask</option>
+                    <option value="0">Full RGB</option>
+                </select>
+            </div>
+            <div class="fps-row">
+                <label for="sensorSelect">Sensors:</label>
+                <select id="sensorSelect">
+                    <option value="both" selected>Both</option>
+                    <option value="edge">Edge</option>
+                    <option value="opponent">Opponent</option>
+                </select>
+            </div>
+            <div class="fps-row">
+                <label for="redMinSelect">Edge - Red:</label>
+                <select id="redMinSelect"></select>
+            </div>
+            <div class="fps-row">
+                <label for="yellowMinSelect">Edge - Yellow:</label>
+                <select id="yellowMinSelect"></select>
+            </div>
+            <div class="fps-row">
+                <label for="hysteresisSelect">Hysteresis:</label>
+                <select id="hysteresisSelect">
+                    <option value="2">2 mm</option>
+                    <option value="3" selected>3 mm</option>
+                    <option value="4">4 mm</option>
+                    <option value="5">5 mm</option>
+                </select>
+            </div>
+            <div class="fps-row">
+                <label for="opponentMaxSelect">Opponent Max:</label>
+                <select id="opponentMaxSelect"></select>
+            </div>
+            <button type="button" id="healthCheckBtn" class="action-btn">Health Check</button>
         </div>
-        <div class="fps-row">
-            <label for="modeSelect">Mode:</label>
-            <select id="modeSelect" autocomplete="off">
-                <option value="1" selected>Bitmask</option>
-                <option value="0">Full RGB</option>
+        <div id="settingsPanelMotors" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabMotors" hidden>
+            <div class="fps-row">
+                <label for="powerSelect">Power:</label>
+                <select id="powerSelect">
+                    <option value="25" selected>25%</option>
+                    <option value="50">50%</option>
+                    <option value="75">75%</option>
+                    <option value="100">100%</option>
+                </select>
+            </div>
+            <select id="calibrateSelect" aria-label="Motor Test">
+                <option value="" selected>Motor Test</option>
+                <option value="driveLeft">Drive Left Side</option>
+                <option value="driveRight">Drive Right Side</option>
+                <option value="driveBoth">Drive both Sides</option>
+                <option value="fwRightTurn">FW Right Turn</option>
+                <option value="fwLeftTurn">FW Left Turn</option>
             </select>
         </div>
-        <div class="fps-row">
-            <label for="sensorSelect">Sensors:</label>
-            <select id="sensorSelect">
-                <option value="both" selected>Both</option>
-                <option value="edge">Edge</option>
-                <option value="opponent">Opponent</option>
-            </select>
         </div>
-        <div class="fps-row">
-            <label for="redMinSelect">Edge - Red:</label>
-            <select id="redMinSelect"></select>
-        </div>
-        <div class="fps-row">
-            <label for="yellowMinSelect">Edge - Yellow:</label>
-            <select id="yellowMinSelect"></select>
-        </div>
-        <div class="fps-row">
-            <label for="hysteresisSelect">Hysteresis:</label>
-            <select id="hysteresisSelect">
-                <option value="2">2 mm</option>
-                <option value="3" selected>3 mm</option>
-                <option value="4">4 mm</option>
-                <option value="5">5 mm</option>
-            </select>
-        </div>
-        <div class="fps-row">
-            <label for="opponentMaxSelect">Opponent Max:</label>
-            <select id="opponentMaxSelect"></select>
-        </div>
-        <div class="fps-row">
-            <label for="powerSelect">Power:</label>
-            <select id="powerSelect">
-                <option value="25" selected>25%</option>
-                <option value="50">50%</option>
-                <option value="75">75%</option>
-                <option value="100">100%</option>
-            </select>
-        </div>
-        <button type="button" id="healthCheckBtn" class="action-btn">Health Check</button>
-        <select id="calibrateSelect" aria-label="Calibration">
-            <option value="" selected>Choose Calibration</option>
-            <option value="driveLeft">Drive Left Side</option>
-            <option value="driveRight">Drive Right Side</option>
-            <option value="driveBoth">Drive both Sides</option>
-            <option value="sensor">Calibrate Sensor</option>
-        </select>
-        <hr class="settings-divider">
-        <button type="button" id="settingsClose" class="action-btn">Close</button>
     </div>
 </div>
 
 <div id="snackbar-container"></div>
 
-<script src="/js/grid.js?v=16"></script>
+<script src="/js/grid.js?v=19"></script>
 </body>
 </html>
